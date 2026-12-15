@@ -1,0 +1,53 @@
+name: Přiložit offline balíček k vydání
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Značka existujícího vydání
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || github.event.release.tag_name == 'v1.0.0'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - name: Načíst vydanou verzi
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - name: Ověřit shodu sestavení a herní logiku
+        run: |
+          python3 zdroje/sestavit.py
+          git diff --exit-code -- Voxelizer-Ozveny-nebes.html
+          node zdroje/test.cjs
+
+      - name: Připravit ZIP, hry a kontrolní součty
+        run: |
+          mkdir -p "$RUNNER_TEMP/voxelizer"
+          git archive --format=zip -9 -o "$RUNNER_TEMP/voxelizer/Voxelizer-T460-balicek.zip" HEAD
+          cp Voxelizer-Ozveny-nebes.html Voxelizer-T460.html "$RUNNER_TEMP/voxelizer/"
+          cd "$RUNNER_TEMP/voxelizer"
+          unzip -tq Voxelizer-T460-balicek.zip
+          sha256sum Voxelizer-*.html *.zip > SHA256SUMS.txt
+
+      - name: Přiložit soubory bez přepsání stávajících příloh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          cd "$RUNNER_TEMP/voxelizer"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" Voxelizer-T460-balicek.zip Voxelizer-Ozveny-nebes.html Voxelizer-T460.html SHA256SUMS.txt
