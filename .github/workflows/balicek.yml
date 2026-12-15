@@ -15,7 +15,7 @@ permissions:
 
 jobs:
   package:
-    if: github.event_name == 'workflow_dispatch' || github.event.release.tag_name == 'v1.0.0'
+    if: github.event_name == 'workflow_dispatch' || github.event.release.tag_name == 'v1.1.0'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -34,6 +34,7 @@ jobs:
           python3 zdroje/sestavit.py
           git diff --exit-code -- Voxelizer-Ozveny-nebes.html
           node zdroje/test.cjs
+          node zdroje/test-pohyb.cjs
 
       - name: Připravit ZIP, hry a kontrolní součty
         run: |
